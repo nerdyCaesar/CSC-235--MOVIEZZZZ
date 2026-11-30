@@ -121,5 +121,76 @@ page_start($movie['movie_title']);
 <?php else: ?><p><a href="login.php">Log in</a> to review or save this movie.</p><?php endif; ?>
 <hr><h2>Community reviews</h2>
 <?php if (!$reviews): ?><p>No visible reviews yet.</p><?php endif; ?>
-<?php foreach($reviews as $r): ?><article id="review-<?= e($r['review_id']) ?>"><h3><?= e($r['username']) ?> · <?= e($r['stars']) ?>/5</h3><p class="review-text"><?= e($r['review_text'] ?? '') ?></p><a href="movie.php?id=<?= e($id) ?>#review-<?= e($r['review_id']) ?>">Review link</a></article><?php endforeach; ?>
+
+<?php foreach ($reviews as $r): ?>
+
+    <?php
+    $votes = query(
+        'SELECT
+            SUM(vote_value = 1) AS likes,
+            SUM(vote_value = -1) AS dislikes
+         FROM review_votes
+         WHERE review_id = ?',
+        [$r['review_id']]
+    )->fetch();
+
+    $myVote = $user ? query(
+        'SELECT vote_value FROM review_votes
+         WHERE review_id = ? AND user_id = ?',
+        [$r['review_id'], $user['user_id']]
+    )->fetchColumn() : false;
+    ?>
+
+    <article id="review-<?= e($r['review_id']) ?>">
+
+        <h3>
+            <?= e($r['username']) ?>
+            · <?= e($r['stars']) ?>/5
+        </h3>
+
+        <p class="review-text">
+            <?= e($r['review_text'] ?? '') ?>
+        </p>
+
+        <p>
+            Likes: <?= (int)$votes['likes'] ?>
+            Dislikes: <?= (int)$votes['dislikes'] ?>
+        </p>
+
+        <?php if ($user && (int)$user['user_id'] !== (int)$r['user_id']): ?>
+
+            <form method="post" class="inline">
+                <input type="hidden" name="csrf"
+                       value="<?= e(csrf()) ?>">
+                <input type="hidden" name="action" value="vote">
+                <input type="hidden" name="review_id"
+                       value="<?= e($r['review_id']) ?>">
+                <input type="hidden" name="vote" value="1">
+
+                <button>
+                    <?= (int)$myVote === 1 ? 'Unlike' : 'Like' ?>
+                </button>
+            </form>
+
+            <form method="post" class="inline">
+                <input type="hidden" name="csrf"
+                       value="<?= e(csrf()) ?>">
+                <input type="hidden" name="action" value="vote">
+                <input type="hidden" name="review_id"
+                       value="<?= e($r['review_id']) ?>">
+                <input type="hidden" name="vote" value="-1">
+
+                <button>
+                    <?= (int)$myVote === -1 ? 'Remove Dislike' : 'Dislike' ?>
+                </button>
+            </form>
+
+        <?php endif; ?>
+
+    </article>
+
+    <hr>
+
+<?php endforeach; ?>
+
 <?php page_end(); ?>
