@@ -60,6 +60,16 @@ function require_user(): array {
     if (!$u) { header('Location: login.php'); exit; }
     return $u;
 }
+function require_admin(): array {
+    $user = require_user();
+
+    if ($user['role_type'] !== 'admin') {
+        http_response_code(403);
+        exit('Access denied. Admins only.');
+    }
+
+    return $user;
+}
 function input(array $source, string $key): string {
     return isset($source[$key]) && is_string($source[$key]) ? trim($source[$key]) : '';
 }
