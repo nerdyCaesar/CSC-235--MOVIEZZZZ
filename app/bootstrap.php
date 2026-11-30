@@ -77,6 +77,9 @@ function page_start(string $title): void {
     $user = current_user();
     echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.e($title).' · Moviezzz</title><link rel="stylesheet" href="style.css"><body><header><a class="brand" href="index.php">MOVIEZZZ</a><nav><a href="index.php">Movies</a> ';
     if ($user) {
+        if ($user['role_type'] === 'admin') {
+    echo '<a href="admin.php">Admin Dashboard</a> ';
+}
         echo '<a href="index.php?favorites=1">Favorites</a> <span>'.e($user['username']).'</span> <form class="inline" method="post" action="logout.php"><input type="hidden" name="csrf" value="'.e(csrf()).'"><button>Log out</button></form>';
     } else echo '<a href="login.php">Log in</a> <a href="register.php">Register</a>';
     echo '</nav></header><main><h1>'.e($title).'</h1>';
