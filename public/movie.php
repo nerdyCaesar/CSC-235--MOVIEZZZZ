@@ -23,7 +23,72 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             query('INSERT INTO favorites (user_id,movie_id) VALUES (?,?) ON DUPLICATE KEY UPDATE saved_at=saved_at',[$user['user_id'],$id]);
         } elseif ($action==='unfavorite') {
             query('DELETE FROM favorites WHERE user_id=? AND movie_id=?',[$user['user_id'],$id]);
-        } else { http_response_code(400); $error='Unknown action.'; }
+        }
+        
+        elseif ($action === 'vote') {
+        
+            $reviewId = filter_var(
+                input($_POST, 'review_id'),
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+        
+            $vote = filter_var(
+                input($_POST, 'vote'),
+                FILTER_VALIDATE_INT
+            );
+        
+            if (!$reviewId || !in_array($vote, [1, -1], true)) {
+                $error = 'Invalid vote.';
+            } else {
+        
+                // Make sure the review belongs to this movie
+                // and isn't the current user's own review.
+                $review = query(
+                    'SELECT review_id FROM reviews
+                     WHERE review_id = ?
+                     AND movie_id = ?
+                     AND user_id != ?
+                     AND active = 1',
+                    [$reviewId, $id, $user['user_id']]
+                )->fetch();
+        
+                if (!$review) {
+                    $error = 'You cannot vote on this review.';
+                } else {
+        
+                    $existing = query(
+                        'SELECT vote_value FROM review_votes
+                         WHERE review_id = ? AND user_id = ?',
+                        [$reviewId, $user['user_id']]
+                    )->fetchColumn();
+        
+                    if ((int)$existing === $vote) {
+        
+                        // Clicking the same vote removes it.
+                        query(
+                            'DELETE FROM review_votes
+                             WHERE review_id = ? AND user_id = ?',
+                            [$reviewId, $user['user_id']]
+                        );
+        
+                    } else {
+        
+                        // Insert a new vote or change the existing vote.
+                        query(
+                            'INSERT INTO review_votes
+                             (review_id, user_id, vote_value)
+                             VALUES (?, ?, ?)
+                             ON DUPLICATE KEY UPDATE
+                             vote_value = VALUES(vote_value)',
+                            [$reviewId, $user['user_id'], $vote]
+                        );
+                    }
+                }
+            }
+        }
+
+        else { http_response_code(400); $error='Unknown action.'; }
         if (!$error) { header('Location: movie.php?id='.$id.'&saved=1'); exit; }
     } catch (PDOException $ex) {
         error_log('Moviezzz save failed. SQLSTATE: '.$ex->getCode());
